@@ -76,51 +76,64 @@ insufficient (e.g., JS-rendered listings with no static fallback).
 
 ---
 
-## Suggested Architecture
+## Architecture
 
 ```
-medellin_rental_scraper/
-├── __main__.py          # Entry point, wires CLI → orchestrator
-├── cli.py               # argparse definitions, returns parsed Namespace
-├── robots.py            # Fetch + cache robots.txt, expose is_allowed(url)
-├── fetcher.py           # requests.Session wrapper; enforces delay, User-Agent
-├── parser.py            # BeautifulSoup extraction; returns List[dict]
-├── exporter.py          # Writes List[dict] → CSV
-└── scraper.py           # Orchestrator: robots check → paginate → parse → export
+main.py                                  # Entry point — parse_args() → scraper.run()
+
+src/rental_scraper/
+├── __init__.py
+├── config.py                            # argparse + ScraperConfig dataclass
+├── models.py                            # Listing dataclass + to_dict()
+├── scrapers/
+│   ├── base_scraper.py                  # Abstract base: session, delay, robots guard
+│   └── ciencuadras_scraper.py           # Paginates /arriendo/apartamento/medellin
+├── parsers/
+│   └── ciencuadras_parser.py            # BS4 extraction → List[Listing]
+├── exporters/
+│   └── csv_exporter.py                  # List[Listing] → timestamped CSV
+└── utils/
+    ├── robots.py                        # RobotsChecker wraps RobotFileParser
+    ├── text_cleaning.py                 # parse_cop / parse_float / parse_int / clean_whitespace
+    └── filtering.py                     # is_scrapeable_url (blocks /search/, blocked params)
 
 tests/
-├── fixtures/            # Saved HTML snippets (no live requests)
-│   ├── listing_page.html
-│   └── robots.txt
-├── test_parser.py
-├── test_robots.py
-├── test_fetcher.py
-└── test_exporter.py
+├── fixtures/
+│   ├── listing_page.html                # Representative HTML with 4 cards (1 no-link, 1 partial)
+│   └── robots.txt                       # Plausible robots.txt fixture
+├── test_text_cleaning.py
+├── test_filtering.py
+├── test_ciencuadras_parser.py
+└── test_csv_exporter.py
 ```
 
 **Data flow:**
 ```
-cli.py → scraper.py → robots.py (guard)
-                    → fetcher.py (HTTP)
-                    → parser.py (HTML → dicts)
-                    → exporter.py (dicts → CSV)
+main.py
+  → config.parse_args() → ScraperConfig
+  → CiencuadrasScraper.run()
+      → RobotsChecker.is_allowed()       (guard before each fetch)
+      → BaseScraper._fetch()             (requests.Session + polite delay)
+      → CiencuadrasParser.parse()        (BS4 → List[Listing])
+  → csv_exporter.export()               (List[Listing] → CSV)
 ```
 
-Each module has one responsibility and is independently testable.
+**Key design decisions:**
+- `BaseScraper` owns the HTTP session, User-Agent, and delay logic; subclasses only define `base_url`, `listing_page_urls()`, and `parse_listings()`.
+- `CiencuadrasParser` CSS selectors are placeholders — must be verified against live HTML before the scraper will return real data.
+- `filtering.is_scrapeable_url()` is the single enforcement point for all URL constraints; call it before yielding any URL.
+- `Listing.to_dict()` is the only serialisation surface — CSV and any future exporters use it.
 
 ---
 
 ## Testing Strategy
 
-- **No live network calls in tests.** Use saved HTML fixtures in `tests/fixtures/`
-  and the `responses` library to mock HTTP responses.
-- `test_parser.py` — Feed fixture HTML into parser functions; assert field extraction.
-- `test_robots.py` — Mock robots.txt content; assert `is_allowed()` returns correct
-  bool for allowed and blocked paths.
-- `test_fetcher.py` — Mock HTTP responses; assert delay logic, User-Agent header,
-  error propagation.
-- `test_exporter.py` — Write to a `tmp_path` fixture; assert CSV rows match input.
-- Aim for ~80% line coverage on business logic; skip CLI glue code.
+- **No live network calls in tests.** Fixture HTML in `tests/fixtures/`; mock HTTP with the `responses` library when needed.
+- `test_text_cleaning.py` — Unit tests for `parse_cop`, `parse_float`, `parse_int`, `clean_whitespace`.
+- `test_filtering.py` — Unit tests for `is_scrapeable_url` covering allowed paths and all blocked patterns.
+- `test_ciencuadras_parser.py` — Feeds `listing_page.html` fixture into `CiencuadrasParser`; asserts field values, None tolerance, and skipping of no-link cards.
+- `test_csv_exporter.py` — Writes to `tmp_path`; asserts file creation, header, row count, values, empty-list edge case, and parent-directory auto-creation.
+- Aim for ~80% line coverage on business logic; skip CLI glue and `__main__`.
 
 Run with: `pytest -v`
 

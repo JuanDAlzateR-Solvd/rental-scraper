@@ -1,0 +1,11 @@
+# Fixture robots.txt — mirrors a plausible Ciencuadras configuration.
+# TODO: replace with a real saved copy once verified against the live site.
+
+User-agent: *
+Disallow: /search/
+Disallow: /admin/
+Disallow: /api/
+Allow: /arriendo/
+Allow: /venta/
+
+Sitemap: https://www.ciencuadras.com/sitemap.xml

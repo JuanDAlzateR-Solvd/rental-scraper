@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Apartamentos en arriendo Medellín</title></head>
+<body>
+
+<!--
+  FIXTURE — representative structure for a Ciencuadras listing-index page.
+  TODO: replace with a real saved page once CSS selectors have been confirmed
+        against the live site and update ciencuadras_parser.py selectors to match.
+-->
+
+<div class="property-card">
+  <a class="property-link" href="/propiedad/apartamento-en-arriendo-el-poblado-12345">
+    <h2 class="property-title">Apartamento en arriendo en El Poblado</h2>
+    <span class="property-price">$ 2.500.000</span>
+    <span class="property-location">El Poblado, Medellín</span>
+    <span class="property-area">75 m²</span>
+    <span class="property-rooms">3 hab.</span>
+    <span class="property-bathrooms">2 baños</span>
+  </a>
+</div>
+
+<div class="property-card">
+  <a class="property-link" href="/propiedad/apartamento-en-arriendo-laureles-67890">
+    <h2 class="property-title">Apartamento en arriendo en Laureles</h2>
+    <span class="property-price">$ 1.800.000</span>
+    <span class="property-location">Laureles, Medellín</span>
+    <span class="property-area">60 m²</span>
+    <span class="property-rooms">2 hab.</span>
+    <span class="property-bathrooms">1 baño</span>
+  </a>
+</div>
+
+<!-- Card with missing optional fields — parser must tolerate None values -->
+<div class="property-card">
+  <a class="property-link" href="/propiedad/apartamento-sin-datos-11111">
+    <h2 class="property-title">Apartamento sin datos completos</h2>
+  </a>
+</div>
+
+<!-- Card with no link — parser must skip it -->
+<div class="property-card">
+  <h2 class="property-title">Listado sin enlace</h2>
+</div>
+
+</body>
+</html>
